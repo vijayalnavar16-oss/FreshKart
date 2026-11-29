@@ -25,6 +25,11 @@ Cloudflare Dashboard, open **Workers & Pages** → **freshkart** → **Settings*
 value in source code or GitHub. Flask reads this secret from the Worker
 environment for secure session cookies; requests fail if it is missing.
 
+The project declares `workers-py>=1.9` in its development dependencies. Use
+Cloudflare's supported Pywrangler command `uv run pywrangler deploy` as the
+Dashboard deploy command so it runs the project-managed CLI and bundles the
+Python Worker runtime SDK.
+
 Keep the `HYPERDRIVE` binding connected to the existing Supabase PostgreSQL
 database. The application refuses to use local SQLite on Cloudflare if that
 binding is unavailable, because Worker-local files are not durable storage.
