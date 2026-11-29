@@ -24,13 +24,24 @@ from shop import bp as shop_bp
 
 
 class _WorkerSessionInterface(SecureCookieSessionInterface):
+    @staticmethod
+    def _worker_secret(worker_env):
+        secret_key = getattr(worker_env, "SECRET_KEY", None)
+        if secret_key is None:
+            return None
+        try:
+            secret_key = str(secret_key)
+        except (TypeError, ValueError):
+            return None
+        return secret_key if secret_key.strip() else None
+
     def get_signing_serializer(self, app):
         if not os.environ.get("FRESHKART_CLOUDFLARE"):
             return super().get_signing_serializer(app)
 
         worker_env = request.environ.get("workers.env") if has_request_context() else None
-        secret_key = getattr(worker_env, "SECRET_KEY", None)
-        if not isinstance(secret_key, (str, bytes)) or not secret_key:
+        secret_key = self._worker_secret(worker_env)
+        if not secret_key:
             raise RuntimeError(
                 "Missing SECRET_KEY: add it as a Cloudflare Worker secret before serving requests."
             )

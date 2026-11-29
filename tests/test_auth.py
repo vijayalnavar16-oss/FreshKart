@@ -85,6 +85,18 @@ class AuthTests(unittest.TestCase):
             ) as worker_session:
                 self.assertEqual(worker_session["lang"], "en")
 
+    def test_cloudflare_session_accepts_secret_text_conversion(self):
+        class SecretProxy:
+            def __str__(self):
+                return "worker-session-proxy-secret"
+
+        worker_env = SimpleNamespace(SECRET_KEY=SecretProxy())
+        with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):
+            response = self.client.get(
+                "/lang/en", environ_overrides={"workers.env": worker_env}
+            )
+            self.assertEqual(response.status_code, 302)
+
     def test_cloudflare_request_fails_closed_without_worker_secret(self):
         with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):
             with self.assertRaisesRegex(RuntimeError, "Missing SECRET_KEY"):
