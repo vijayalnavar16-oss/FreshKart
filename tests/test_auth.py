@@ -3,6 +3,8 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 TMP = tempfile.mkdtemp()
 os.environ.update(
@@ -70,6 +72,37 @@ class AuthTests(unittest.TestCase):
         self.login("cust1", "Cust12345")
         self.client.post("/logout")
         self.assertEqual(self.client.get("/home").status_code, 302)
+
+    def test_cloudflare_session_uses_worker_secret_binding(self):
+        worker_env = SimpleNamespace(SECRET_KEY="worker-session-test-secret")
+        with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):
+            response = self.client.get(
+                "/lang/en", environ_overrides={"workers.env": worker_env}
+            )
+            self.assertEqual(response.status_code, 302)
+            with self.client.session_transaction(
+                environ_overrides={"workers.env": worker_env}
+            ) as worker_session:
+                self.assertEqual(worker_session["lang"], "en")
+
+    def test_cloudflare_request_fails_closed_without_worker_secret(self):
+        with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):
+            with self.assertRaisesRegex(RuntimeError, "Missing SECRET_KEY"):
+                self.client.get(
+                    "/healthz",
+                    environ_overrides={"workers.env": SimpleNamespace()},
+                )
+
+    def test_cloudflare_database_fails_closed_without_hyperdrive(self):
+        with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):
+            with app.test_request_context(
+                "/",
+                environ_overrides={
+                    "workers.env": SimpleNamespace(SECRET_KEY="worker-session-test-secret")
+                },
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Missing HYPERDRIVE"):
+                    database.connect()
 
     def test_logout_form_requests_confirmation(self):
         self.login("cust1", "Cust12345")

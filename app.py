@@ -1,7 +1,18 @@
 """FreshKart – Raitha Market. Stages 1-2: login, dashboards, vegetable and user management."""
 import os
 import re
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from types import SimpleNamespace
+from flask import (
+    Flask,
+    flash,
+    has_request_context,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from admin import bp as admin_bp
@@ -11,11 +22,27 @@ from i18n import LANGS, t
 from products import bp as products_bp
 from shop import bp as shop_bp
 
+
+class _WorkerSessionInterface(SecureCookieSessionInterface):
+    def get_signing_serializer(self, app):
+        if not os.environ.get("FRESHKART_CLOUDFLARE"):
+            return super().get_signing_serializer(app)
+
+        worker_env = request.environ.get("workers.env") if has_request_context() else None
+        secret_key = getattr(worker_env, "SECRET_KEY", None)
+        if not isinstance(secret_key, (str, bytes)) or not secret_key:
+            raise RuntimeError(
+                "Missing SECRET_KEY: add it as a Cloudflare Worker secret before serving requests."
+            )
+
+        signing_app = SimpleNamespace(secret_key=secret_key, config=app.config)
+        return super().get_signing_serializer(signing_app)
+
+
 app = Flask(__name__)
 secret_key = os.environ.get("SECRET_KEY")
-if os.environ.get("FRESHKART_CLOUDFLARE") and not secret_key:
-    raise RuntimeError("Missing SECRET_KEY: add it as a Cloudflare Worker secret before deploying FreshKart.")
 app.secret_key = secret_key or os.urandom(32)
+app.session_interface = _WorkerSessionInterface()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",

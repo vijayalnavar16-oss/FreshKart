@@ -16,6 +16,22 @@ python app.py
 Open `http://127.0.0.1:5000`. The administrator creates customer and farmer
 accounts from the admin interface.
 
+## Deploy on Cloudflare Workers
+
+The `cloudflare-migration` branch uses `worker.py` as the Python Worker entry
+point and `wrangler.jsonc` for the Worker and Hyperdrive configuration. In the
+Cloudflare Dashboard, open **Workers & Pages** → **freshkart** → **Settings** →
+**Variables and Secrets**, then add `SECRET_KEY` as a secret. Do not put its
+value in source code or GitHub. Flask reads this secret from the Worker
+environment for secure session cookies; requests fail if it is missing.
+
+Keep the `HYPERDRIVE` binding connected to the existing Supabase PostgreSQL
+database. The application refuses to use local SQLite on Cloudflare if that
+binding is unavailable, because Worker-local files are not durable storage.
+After deploying, check `/healthz` for application health and `/health/db` for
+an actual database query. Keep Render available until both endpoints and the
+main customer and admin flows have been verified.
+
 ## Deploy on Render
 
 1. Connect this repository to Render and create a Blueprint from `render.yaml`.

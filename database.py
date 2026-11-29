@@ -105,6 +105,8 @@ def connect():
     """Use Hyperdrive/PostgreSQL in Worker requests; SQLite remains for local tests."""
     worker_env = request.environ.get("workers.env") if has_request_context() else None
     hyperdrive = getattr(worker_env, "HYPERDRIVE", None) if worker_env is not None else None
+    if os.environ.get("FRESHKART_CLOUDFLARE") and hyperdrive is None:
+        raise RuntimeError("Missing HYPERDRIVE binding: refusing to use temporary SQLite storage.")
     if hyperdrive is not None:
         import pg8000
         connection = pg8000.connect(

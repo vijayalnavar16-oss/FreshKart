@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "freshkart",
   "main": "worker.py",
-  "compatibility_date": "2026-09-07",
+  "compatibility_date": "2026-09-08",
   "compatibility_flags": ["python_workers"],
   "hyperdrive": [
     {
