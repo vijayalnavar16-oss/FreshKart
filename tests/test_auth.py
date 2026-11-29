@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from werkzeug.security import generate_password_hash  # noqa: E402
 import database  # noqa: E402
-from app import app  # noqa: E402
+from app import _initial_secret_key, app  # noqa: E402
 
 
 class AuthTests(unittest.TestCase):
@@ -92,6 +92,14 @@ class AuthTests(unittest.TestCase):
                     "/healthz",
                     environ_overrides={"workers.env": SimpleNamespace()},
                 )
+
+    def test_cloudflare_secret_initialization_avoids_startup_randomness(self):
+        with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}, clear=True):
+            with patch(
+                "app.os.urandom", side_effect=AssertionError("startup randomness")
+            ) as random:
+                self.assertIsNone(_initial_secret_key())
+                random.assert_not_called()
 
     def test_cloudflare_database_fails_closed_without_hyperdrive(self):
         with patch.dict(os.environ, {"FRESHKART_CLOUDFLARE": "1"}):

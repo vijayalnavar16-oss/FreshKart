@@ -39,9 +39,15 @@ class _WorkerSessionInterface(SecureCookieSessionInterface):
         return super().get_signing_serializer(signing_app)
 
 
+def _initial_secret_key():
+    secret_key = os.environ.get("SECRET_KEY")
+    if secret_key or os.environ.get("FRESHKART_CLOUDFLARE"):
+        return secret_key
+    return os.urandom(32)
+
+
 app = Flask(__name__)
-secret_key = os.environ.get("SECRET_KEY")
-app.secret_key = secret_key or os.urandom(32)
+app.secret_key = _initial_secret_key()
 app.session_interface = _WorkerSessionInterface()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
