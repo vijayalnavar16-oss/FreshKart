@@ -41,7 +41,12 @@ class _WorkerSessionInterface(SecureCookieSessionInterface):
 
 app = Flask(__name__)
 secret_key = os.environ.get("SECRET_KEY")
-app.secret_key = secret_key or os.urandom(32)
+if os.environ.get("FRESHKART_CLOUDFLARE"):
+    # Cloudflare supplies the signing key per request through workers.env.
+    # Do not call os.urandom() during Worker startup.
+    app.secret_key = secret_key
+else:
+    app.secret_key = secret_key or os.urandom(32)
 app.session_interface = _WorkerSessionInterface()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
